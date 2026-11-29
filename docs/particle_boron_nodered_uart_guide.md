@@ -11,14 +11,20 @@ This guide shows a practical, end-to-end path for taking UART radar data from an
 
 ## 2) Hardware wiring
 
-Typical 3.3V UART wiring:
+OPS243 header **J3** to Boron (datasheet OPS-DS-003-M, pp. 5–7 and 9):
 
-- Sensor `VCC` -> Boron `3V3` (or external regulator per sensor current requirements)
-- Sensor `GND` -> Boron `GND`
-- Sensor `TX` -> Boron UART `RX` (for Boron: `Serial1 RX`)
-- Sensor `RX` -> Boron UART `TX` (optional, only if sensor needs host commands)
+| OPS243 J3 pin | Signal | Connect to |
+|---|---|---|
+| 9 | Power in, **5–24 V** (rev A/B, shipped before Aug 2020: 12 V max) | A 5–24 V supply, e.g. the same 5 V supply that feeds the Boron's `VUSB` pin |
+| 10 | GND | Boron `GND`, and the supply's ground |
+| 7 | TxD (sensor output, 3.3 V) | Boron `RX` / D10 (`Serial1`) |
+| 6 | RxD (sensor input, 3.3 V) | Boron `TX` / D9 (`Serial1`). Needed to send commands such as `I?` or `US` |
 
-> Verify your sensor voltage levels. If the sensor UART is 5V logic, use a level shifter before the Boron.
+- **Do not power the sensor from the Boron's `3V3` pin.** The OPS243 needs at least 4.75 V,
+  and it draws about 1.5–1.8 W, about 300 mA at 5 V.
+- The UART is 3.3 V logic, so no level shifter is needed. Don't connect J3 pins 5 and 8;
+  on rev D boards they are RS-232 (±5 V), which would damage the Boron.
+- If the sensor is also plugged into USB, its UART is disabled.
 
 ## 3) Particle Boron firmware example
 
@@ -66,7 +72,7 @@ RadarData parseRadarLine(const String& line) {
 
 void setup() {
     Serial.begin(115200);   // USB debug
-    Serial1.begin(115200);  // Sensor UART baud; set to your sensor's baud
+    Serial1.begin(19200);   // OPS243 default is 19200 8N1 (change with I1-I5, query with I?)
 }
 
 void loop() {
