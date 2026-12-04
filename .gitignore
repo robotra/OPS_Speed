@@ -1,0 +1,13 @@
+# Build output (Particle Workbench, local buildpack and cloud compiles)
+*.bin
+**/target/
+
+# Python
+__pycache__/
+.pytest_cache/
+
+# Local databases and secrets
+*.db
+*.db-wal
+*.db-shm
+api.env

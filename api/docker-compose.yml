@@ -1,0 +1,14 @@
+services:
+  ops-speed-api:
+    build: .
+    container_name: ops-speed-api
+    restart: unless-stopped
+    mem_limit: 512m              # a runaway request restarts this container instead of swapping the server
+    ports:
+      - "8000:8000"
+    environment:
+      - TZ=America/New_York      # buckets (1h, 1d, 1w) follow this clock
+    env_file:
+      - api.env                  # PARTICLE_TOKEN, API_KEY; see README.md
+    volumes:
+      - ./data:/data             # SQLite database

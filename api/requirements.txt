@@ -1,0 +1,6 @@
+# Pinned to the versions the tests ran against.
+fastapi==0.165.1
+opentelemetry-api==1.46.0
+uvicorn[standard]==0.55.0
+httpx==0.29.0
+tzdata>=2024.1
