@@ -38,7 +38,6 @@ this off.
 | [`OPS_Particle/`](OPS_Particle/) | Boron firmware, a Particle Workbench project. The source is [`src/OPS_Particle.cpp`](OPS_Particle/src/OPS_Particle.cpp). Settings (radar power pin, cell capacity, thresholds, window lengths) are constants at the top |
 | [`OPS_Particle/lib/Solar2S/`](OPS_Particle/lib/Solar2S/) | Copy of the [Solar2S](https://github.com/robotra/Solar2S) fuel-gauge library, unchanged from upstream commit `5b1db5e` (its `library.properties` says 1.1.0, but so does the older code before that commit). It's copied in because Particle's cloud compiler and the CI only build files inside the project |
 | [`api/`](api/) | OPS Speed API: a FastAPI + SQLite service that stores every report and serves reports, individual vehicles and summaries as JSON or CSV. Running it: [`api/README.md`](api/README.md). Using it: [`docs/api.md`](docs/api.md) |
-| [`productization/`](productization/) | Planning for turning this into a product: QR-code setup, cloud service, costs, certification |
 | [`tools/PublishTest/`](tools/PublishTest/) | Minimal Boron firmware that publishes a test event every 30 s, for checking the cloud connection |
 | [`.github/workflows/main.yaml`](.github/workflows/main.yaml) | GitHub Actions: compiles `OPS_Particle/` for the Boron on push to `main` and uploads the firmware as an artifact |
 | [`docs/`](docs/) | Datasheets and notes |
@@ -53,6 +52,7 @@ this off.
 
 - `../OPS-node-red/`: Node-RED dashboard flow that receives the `speed_survey` events
 - `../Solar2S/`: solar 2S charger board and its fuel-gauge library, a possible power supply
+- `../Street-Ops/`: the plan for turning this prototype into a product (QR set-up, cloud service, costs, certification, database schema). It was `productization/` here until 2026-12-05; now its own repository, [robotra/street-ops](https://github.com/robotra/street-ops)
 
 ## Wiring
 
