@@ -130,7 +130,9 @@ docker run --rm -v "$PWD:/src:ro" python:3.13-slim sh -c \
   'cp -r /src /w && cd /w && pip install -q -r requirements-dev.txt && python -m pytest -q'
 ```
 
-Or locally with Python 3.11+: `pip install -r requirements-dev.txt && pytest`.
+Or locally with Python 3.11+: `pip install -r requirements-dev.txt && python -m pytest`. Use
+`python -m pytest`, not plain `pytest`: it puts this folder on the import path so the tests can
+import `app`.
 
 To run it locally without the device, set `STREAM=0` and an `API_KEY`, then post events to
 `/api/v1/ingest`. The tests' `event()` helper shows the format.

@@ -17,7 +17,8 @@ A **Solar 2S** board powers the system, and its fuel gauge sets the power mode:
 | ≥ 50 % | Normal | Radar always on; publishes every 5 min |
 | < 50 % | Low | 1:6 duty cycle: listens for 1 min, publishes, radar off, Boron sleeps 5 min |
 
-Low mode ends when the battery is back to 55 %. If the gauge can't be read, the Boron uses low mode.
+Low mode ends when the battery is back to 55 %. If the gauge can't be read 3 times in a row, the
+Boron uses low mode; a single failed read doesn't change the mode.
 
 While a vehicle is in view, the Boron's RGB LED shows its direction: **red** = coming towards
 the sensor, **blue** = going away. These are the same colours as the OPS243's own LED. Between
@@ -31,20 +32,48 @@ this off.
 > Without the Solar 2S connected, a field build reads the battery as unknown and uses low mode:
 > the Boron sleeps for 5 minutes between 1-minute windows, and USB disconnects while it sleeps.
 
+## Remote updates
+
+Firmware updates go over the air. `sh tools/ota/build.sh` runs the host tests and builds the
+firmware with the Device OS 6.4.1 buildpack; `sh tools/ota/ota.sh flash <device> <file.bin>`
+sends it, waiting for a low-mode device to wake. The firmware holds the restart until the
+current counts are published, stays awake in low mode while a download runs, has a hardware
+watchdog, and goes into a recovery mode (online, radar off) after 3 crashes in a row. After
+each restart it publishes an `ops_status` event with its firmware version. How to update one
+device, a product fleet later, and how to recover a device: [`docs/ota.md`](docs/ota.md).
+
+## Tests
+
+GitHub Actions runs three suites on every push and pull request to `main` that touches them
+([`.github/workflows/tests.yaml`](.github/workflows/tests.yaml)), and compiles the firmware for
+the Boron with Device OS 6.4.1 ([`main.yaml`](.github/workflows/main.yaml)). To run them
+locally, from the repository root:
+
+| Suite | Command | Needs |
+|---|---|---|
+| Firmware host tests ([details](tests/firmware/README.md)) | `sh tests/firmware/run.sh 0` and `sh tests/firmware/run.sh 1`; for the sanitizer build, `DOCKER=1 SANITIZE=1 sh tests/firmware/run.sh 0` (as CI does; with a distro `g++` the sanitizer build takes most of an hour, see the details) | `g++` on Linux; in Git Bash on Windows, Docker Desktop (it runs itself in `gcc:14`) |
+| API ([details](api/README.md)) | `cd api && pip install -r requirements-dev.txt && python -m pytest -q` | Python 3.11 or later (CI uses 3.13), or the Docker command in the API README |
+
+`sh tools/ota/build.sh` runs the firmware host tests before it builds a release binary.
+
 ## Layout
 
 | Path | What it is |
 |---|---|
 | [`OPS_Particle/`](OPS_Particle/) | Boron firmware, a Particle Workbench project. The source is [`src/OPS_Particle.cpp`](OPS_Particle/src/OPS_Particle.cpp). Settings (radar power pin, cell capacity, thresholds, window lengths) are constants at the top |
 | [`OPS_Particle/lib/Solar2S/`](OPS_Particle/lib/Solar2S/) | Copy of the [Solar2S](https://github.com/robotra/Solar2S) fuel-gauge library, unchanged from upstream commit `5b1db5e` (its `library.properties` says 1.1.0, but so does the older code before that commit). It's copied in because Particle's cloud compiler and the CI only build files inside the project |
+| [`tests/firmware/`](tests/firmware/) | Host tests for the firmware: the source compiled on a PC with stand-ins for Device OS and the Solar2S library. Run `sh tests/firmware/run.sh` ([details](tests/firmware/README.md)) |
 | [`api/`](api/) | OPS Speed API: a FastAPI + SQLite service that stores every report and serves reports, individual vehicles and summaries as JSON or CSV. Running it: [`api/README.md`](api/README.md). Using it: [`docs/api.md`](docs/api.md) |
+| [`tools/ota/`](tools/ota/) | Remote updates: `build.sh` (local build of a numbered binary) and `ota.sh` (flash a device, or upload and release product firmware). See [`docs/ota.md`](docs/ota.md) |
 | [`tools/PublishTest/`](tools/PublishTest/) | Minimal Boron firmware that publishes a test event every 30 s, for checking the cloud connection |
-| [`.github/workflows/main.yaml`](.github/workflows/main.yaml) | GitHub Actions: compiles `OPS_Particle/` for the Boron on push to `main` and uploads the firmware as an artifact |
+| [`.github/workflows/main.yaml`](.github/workflows/main.yaml) | GitHub Actions: compiles `OPS_Particle/` for the Boron (Device OS 6.4.1) on push and pull request to `main` and uploads the firmware as an artifact |
+| [`.github/workflows/tests.yaml`](.github/workflows/tests.yaml) | GitHub Actions: runs the firmware host tests, the API tests and the schema tests (see [Tests](#tests)) |
 | [`docs/`](docs/) | Datasheets and notes |
 | ├ [`OmniPreSense_OPS243_Datasheet_OPS-DS-003-M.pdf`](docs/OmniPreSense_OPS243_Datasheet_OPS-DS-003-M.pdf) | OPS243 datasheet, rev M: pinout, power, Hibernate mode |
 | ├ [`OmniPreSense_AN-014-C_UART_and_Arduino_Support.pdf`](docs/OmniPreSense_AN-014-C_UART_and_Arduino_Support.pdf) | App note AN-014 rev C: UART settings and Arduino examples |
 | ├ [`api.md`](docs/api.md) | API reference: concepts, endpoints, examples |
-| ├ [`payload_format.md`](docs/payload_format.md) | The `speed_survey` event format, its data budget, and a Node-RED function to read it |
+| ├ [`payload_format.md`](docs/payload_format.md) | The `speed_survey` and `ops_status` event formats, the data budget, and a Node-RED function to read them |
+| ├ [`ota.md`](docs/ota.md) | Remote firmware updates: building, flashing one device, product releases and rollback, crash-loop recovery, costs |
 | └ [`particle_boron_nodered_uart_guide.md`](docs/particle_boron_nodered_uart_guide.md) | General Boron → Node-RED guide. It predates the `speed_survey` format and describes the older webhook setup |
 | [`reference/fogsensor_code.ino`](reference/fogsensor_code.ino) | Older Particle sketch that the connect/sleep state machine was copied from. Reference only; not built |
 

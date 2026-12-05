@@ -4,12 +4,13 @@ The Boron publishes one Particle event, `speed_survey`, per listening window. It
 speed-survey summary: counts, percentiles and a speed histogram for each direction. When traffic
 is light the event also lists every vehicle; on a busy road it carries the summary only. Either
 way it's one event, so the data cost is the same however busy the road is. The firmware is
-[`OPS_Particle/src/OPS_Particle.cpp`](../OPS_Particle/src/OPS_Particle.cpp).
+[`OPS_Particle/src/OPS_Particle.cpp`](../OPS_Particle/src/OPS_Particle.cpp). After each
+restart it also publishes one small [`ops_status`](#ops_status-event) event.
 
 Busy window (summary only):
 
 ```json
-{"v":2,"t":1764400000,"w":300,"m":0,"b":87,"mv":7920,"q":3,
+{"v":2,"t":1764400000,"w":300,"m":0,"b":87,"mv":7920,"lv":4012,"q":3,
  "in":{"n":42,"p50":27,"p85":33,"max":48,"h":[0,0,0,0,3,10,15,9,4,1]},
  "out":{"n":0}}
 ```
@@ -17,7 +18,7 @@ Busy window (summary only):
 Light window (with the vehicle list):
 
 ```json
-{"v":2,"t":1764400000,"w":300,"m":0,"b":87,"mv":7920,"q":0,
+{"v":2,"t":1764400000,"w":300,"m":0,"b":87,"mv":7920,"lv":4012,"q":0,
  "in":{"n":1,"p50":34,"p85":34,"max":34,"h":[0,0,0,0,0,0,1]},
  "out":{"n":1,"p50":28,"p85":28,"max":28,"h":[0,0,0,0,0,1]},
  "veh":[[10,34],[20,-28]]}
@@ -32,7 +33,8 @@ Light window (with the vehicle list):
 | `w` | int | Seconds the radar was listening during this batch. 300 in normal mode, 60 in low mode, more if a failed publish carried the counts into a later window. Time spent publishing isn't included, because the radar's readings aren't collected then |
 | `m` | int | Power mode: `0` = normal (radar always on), `1` = low (1:6 duty cycle) |
 | `b` | int | Battery state of charge, %, from the Solar 2S fuel gauge. `-1` = gauge not answering |
-| `mv` | int | Battery pack voltage, mV. `-1` = unknown |
+| `mv` | int | Battery pack voltage (the Solar 2S 2S pack), mV. `-1` = unknown |
+| `lv` | int | Voltage of the LiPo on the Boron's own battery connector, mV, from the Boron's fuel gauge. `-1` = no LiPo, or the read failed. Firmware 3 and later; older firmware leaves it out |
 | `q` | int | Detections that were too weak to count as vehicles (see below) |
 | `in` | object | Vehicles coming **towards** the sensor (positive radar speed) |
 | `out` | object | Vehicles going **away** from the sensor (negative radar speed) |
@@ -55,6 +57,8 @@ Each direction object:
 - A detection counts as a **vehicle** only if it has at least 2 readings and a peak of at least
   5 mph. Anything else goes into `q`.
 - Readings below 0.5 mph are ignored, and so are the distance lines the OPS243-C also sends.
+- Lines that aren't a plain number (for example garbled by a wrong baud rate), and readings
+  over 500 mph, are ignored as corrupt.
 - Runners and cyclists above 5 mph are counted as vehicles. Aim the radar so that any trail
   next to the road is out of its beam.
 - Percentiles come from a 1-mph histogram on the Boron (rank = ⌈n × pct / 100⌉), so they're
@@ -126,13 +130,44 @@ msg.payload = {
 msg.meta = {
   mode: p.m ? "low" : "normal",
   battery: p.b >= 0 ? p.b : null,         // -1 = unknown
-  packV: p.mv >= 0 ? p.mv / 1000 : null   // -1 = unknown
+  packV: p.mv >= 0 ? p.mv / 1000 : null,  // -1 = unknown
+  lipoV: p.lv > 0 ? p.lv / 1000 : null    // -1 or absent = no LiPo / older firmware
 };
 return msg;
 ```
 
 The [OPS Speed API](api.md) stores every event and serves the same data with per-vehicle and
 summary queries.
+
+## `ops_status` event
+
+Firmware version 3 and later publish `ops_status` once after every restart, as soon as the
+cloud is connected. It says which firmware is running and why the Boron restarted, so an
+update or a crash shows up even if no survey follows. See [ota.md](ota.md) for how it's
+used during updates.
+
+```json
+{"fw":3,"os":"6.4.1","rr":70,"rd":0,"cc":0,"rm":0,"b":80,"m":0}
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `fw` | int | Firmware version (`FIRMWARE_VERSION`, also the Particle product version) |
+| `os` | string | Device OS version |
+| `rr` | int | Why the Boron restarted (Device OS reset reason): `40` power down, `50` brownout, `20` reset button, `60` hardware watchdog, `70` firmware update, `110` safe mode requested, `130` panic (crash), `140` restarted by the firmware. `0` or `10` = not known |
+| `rd` | int | Extra reset-reason data. For a panic, the panic code; `1380270934` after recovery mode ended without an update |
+| `cc` | int | Crashes in a row (panics and watchdog restarts) since the last healthy run, counting this one. `0` normally |
+| `rm` | int | `1` = recovery mode: radar off, waiting for a firmware update after 3 crashes in a row. No surveys until it restarts |
+| `b` | int | Battery state of charge, %, when the event was sent. `-1` = not read yet or gauge not answering (always `-1` in recovery mode) |
+| `m` | int | Power mode, as in `speed_survey`. Not meaningful in recovery mode |
+
+- It's under 100 bytes: one data operation per restart, so a few a month. During a crash loop
+  it's sent on every restart that reaches the cloud, up to about 8 an hour, until the loop is
+  fixed (recovery mode lasts 30 minutes, then the firmware gets 3 more tries).
+- If the publish fails it's retried, at most once a minute, until it goes through; it isn't
+  sent again until the next restart.
+- In low mode it goes out in the first listening window after the restart, just before the
+  radar starts.
 
 ## Version 1
 

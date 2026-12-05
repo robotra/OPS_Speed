@@ -115,7 +115,9 @@ curl -H "X-API-Key: $KEY" http://<server>:8000/api/v1/devices
 Where a header isn't possible (a browser address bar, Excel's "From Web"), add `?api_key=...`
 to the URL instead. Treat a URL with a key in it like a password.
 
-`/health` needs no key. The key is set on the server in `api/api.env` (`API_KEY=`).
+`/health` and the API description (`/docs`, `/redoc`, `/openapi.json`) need no key; they hold
+no survey data. Every other endpoint does. The key is set on the server in `api/api.env`
+(`API_KEY=`). If it's left empty, reading needs no key and `POST /ingest` is refused (403).
 
 ## Time parameters
 
@@ -168,7 +170,7 @@ Each device that has sent reports, with its last battery level and power mode.
 ```json
 [{"device_id": "e00f0000000000000000abcd", "name": "OPS_Dev", "reports": 2841,
   "first_report": "2026-12-04T13:50:00-05:00", "last_report": "2026-12-04T14:10:05-05:00",
-  "last_battery_pct": 87, "last_pack_v": 7.92, "last_mode": "normal"}]
+  "last_battery_pct": 87, "last_pack_v": 7.92, "last_lipo_v": 4.01, "last_mode": "normal"}]
 ```
 
 ### `GET /summary`
@@ -262,7 +264,7 @@ Raw reports, one per listening window, newest first.
     "start": "2026-12-04T14:05:00-05:00", "end": "2026-12-04T14:10:00-05:00",
     "published_at": "2026-12-04T14:10:05-05:00", "received_at": "2026-12-04T14:10:06-05:00",
     "listen_s": 300, "clock_set": true, "mode": "normal",
-    "battery_pct": 87, "pack_v": 7.92, "rejected": 1,
+    "battery_pct": 87, "pack_v": 7.92, "lipo_v": 4.01, "rejected": 1,
     "in":  {"n": 14, "p50": 27, "p85": 31, "max": 36, "hist": [0,0,0,0,2,6,4,2,0,0,0,0,0,0,0,0,0]},
     "out": {"n": 0, "p50": null, "p85": null, "max": null, "hist": null},
     "has_vehicles": true, "vehicles": null
@@ -275,7 +277,8 @@ Raw reports, one per listening window, newest first.
 | `start`, `end` | The listening window. Longer than 5 minutes if a failed send was merged in |
 | `clock_set` | `false` if the device's clock wasn't set; `start` is then worked out from the publish time |
 | `mode` | `normal` or `low` |
-| `pack_v` | Battery pack voltage. About 6.0–8.4 V; the system shuts down near 6.0 V |
+| `pack_v` | Battery pack voltage (Solar 2S). About 6.0–8.4 V; the system shuts down near 6.0 V |
+| `lipo_v` | Voltage of the LiPo on the Boron's own battery connector, about 3.0–4.2 V. `null` if there's no LiPo or the device runs firmware older than version 3 |
 | `in`, `out` | The device's own figures for this window, all exact. `hist` is `null` if the device left it out to save space (rare) |
 | `has_vehicles` | `true` if the report listed every vehicle. Fetch `/reports/{id}` or `/vehicles` to get them |
 

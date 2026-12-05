@@ -638,3 +638,42 @@ def test_summary_running_totals_match_combine(client):
     b = client.get("/api/v1/summary", params=q).json()["buckets"][0]
     assert b["out"]["percentiles"] == "exact" and (b["out"]["p50"], b["out"]["p85"]) == (20, 24)
     assert b["reports"] == 2 and b["in"]["n"] == 0
+
+def test_lipo_voltage(client):
+    t = int(time.time()) - 3600
+    assert post(client, event(t, lv=3912)).json()["stored"]
+    assert post(client, event(t - 600, lv=-1)).json()["stored"]      # no LiPo
+    assert post(client, event(t - 1200)).json()["stored"]            # older firmware: no "lv"
+    reps = {r["start"]: r for r in client.get("/api/v1/reports", params={"from": "-1d"}).json()["items"]}
+    by_t = sorted(reps.values(), key=lambda r: r["start"])
+    assert [r["lipo_v"] for r in by_t] == [None, None, 3.912]
+    assert by_t[-1]["pack_v"] == 7.9
+    dev = client.get("/api/v1/devices").json()[0]
+    assert dev["last_lipo_v"] == 3.912
+    csv_text = client.get("/api/v1/reports.csv", params={"from": "-1d"}).text
+    head, *rows = csv_text.strip().splitlines()
+    assert "lipo_v" in head.split(",") and any(",3.912," in r for r in rows)
+
+
+def test_store_adds_new_columns_to_old_database(tmp_path):
+    # A database made by the first release has no lipo_mv column.
+    import sqlite3
+    from app import store as store_mod
+    path = tmp_path / "old.db"
+    old_schema = "\n".join(line for line in store_mod.SCHEMA.splitlines() if "lipo_mv" not in line)
+    with sqlite3.connect(path) as c:
+        c.executescript(old_schema)
+        cols = [r[1] for r in c.execute("PRAGMA table_info(reports)")]
+        assert "lipo_mv" not in cols
+        c.execute("INSERT INTO reports (device_id, published_ms, received_ms, start_ms, listen_s, clock_set, mode, "
+                  "battery_pct, pack_mv, rejected, in_n, out_n, has_vehicles, source, raw) "
+                  "VALUES ('dev1', 1, 1, 1796400000000, 300, 1, 'normal', 80, 7900, 0, 2, 0, 0, 'stream', '{}')")
+    st = Store(path)
+    with sqlite3.connect(path) as c:
+        assert "lipo_mv" in [r[1] for r in c.execute("PRAGMA table_info(reports)")]
+    assert st.count(None, 0, 2 ** 62) == 1
+    now = int(time.time())
+    rid, stored = st.insert(parse_event(event(now - 3600, lv=4012), "x", now_ms=now * 1000))
+    assert stored and st.get(rid)["lipo_mv"] == 4012
+    Store(path)                                          # opening again changes nothing
+

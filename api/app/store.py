@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS reports (
     clock_set     INTEGER NOT NULL,   -- 0: device clock wasn't set; start estimated from published_ms
     mode          TEXT    NOT NULL,   -- normal | low
     battery_pct   INTEGER,
-    pack_mv       INTEGER,
+    pack_mv       INTEGER,            -- Solar 2S pack
+    lipo_mv       INTEGER,            -- the Boron's own LiPo ("lv", firmware 3 and later)
     rejected      INTEGER NOT NULL,
     in_n  INTEGER NOT NULL, in_p50  INTEGER, in_p85  INTEGER, in_max  INTEGER, in_hist  TEXT,
     out_n INTEGER NOT NULL, out_p50 INTEGER, out_p85 INTEGER, out_max INTEGER, out_hist TEXT,
@@ -43,10 +44,13 @@ CREATE INDEX IF NOT EXISTS vehicles_time ON vehicles (time_ms);
 CREATE INDEX IF NOT EXISTS vehicles_report ON vehicles (report_id);
 """
 
+# (name, type) of report columns added after the first release, oldest first.
+ADDED_REPORT_COLUMNS = (("lipo_mv", "INTEGER"),)
+
 DIRS = ("in", "out")
 
 # Report columns the endpoints read. `raw` is left out: it is large and only kept for re-parsing.
-REPORT_COLS = ("id, device_id, published_ms, received_ms, start_ms, listen_s, clock_set, mode, battery_pct, pack_mv, "
+REPORT_COLS = ("id, device_id, published_ms, received_ms, start_ms, listen_s, clock_set, mode, battery_pct, pack_mv, lipo_mv, "
                "rejected, in_n, in_p50, in_p85, in_max, in_hist, out_n, out_p50, out_p85, out_max, out_hist, "
                "has_vehicles, source")
 VEHICLE_COLS = "id, report_id, device_id, time_ms, mph"
@@ -180,6 +184,7 @@ def parse_event(body, source, now_ms=None, log_warn=lambda msg: None):
         raise EventError("w is longer than the time since 2020-01-01")
     b = data.get("b")
     mv = data.get("mv")
+    lv = data.get("lv")
     row = {
         "device_id": str(body.get("coreid") or body.get("device_id") or "unknown"),
         "published_ms": published_ms,
@@ -190,6 +195,7 @@ def parse_event(body, source, now_ms=None, log_warn=lambda msg: None):
         "mode": "low" if data.get("m") else "normal",
         "battery_pct": _int(b, "b", optional=True) if b is not None and b != -1 else None,
         "pack_mv": _int(mv, "mv", optional=True) if mv is not None and mv != -1 else None,
+        "lipo_mv": _int(lv, "lv", optional=True) if lv is not None and lv != -1 else None,
         "rejected": _int(data.get("q", 0), "q", 0),
         "source": source,
         "raw": json.dumps(body, separators=(",", ":")),
@@ -227,6 +233,12 @@ class Store:
         with closing(self._connect()) as c:
             c.execute("PRAGMA journal_mode=WAL")
             c.executescript(SCHEMA)
+            # Columns added after the first release. CREATE TABLE IF NOT EXISTS leaves an
+            # existing table as it is, so add them to databases made by older versions.
+            have = {r["name"] for r in c.execute("PRAGMA table_info(reports)")}
+            for col, decl in ADDED_REPORT_COLUMNS:
+                if col not in have:
+                    c.execute(f"ALTER TABLE reports ADD COLUMN {col} {decl}")
 
     def _connect(self, check_same_thread=True):
         c = sqlite3.connect(self.path, timeout=10, check_same_thread=check_same_thread)
@@ -394,7 +406,7 @@ class Store:
             return c.execute(
                 """
                 SELECT r.device_id, agg.reports, agg.first_ms, agg.last_ms,
-                       r.battery_pct AS last_battery_pct, r.pack_mv AS last_pack_mv, r.mode AS last_mode
+                       r.battery_pct AS last_battery_pct, r.pack_mv AS last_pack_mv, r.lipo_mv AS last_lipo_mv, r.mode AS last_mode
                 FROM (SELECT device_id, COUNT(*) AS reports, MIN(start_ms) AS first_ms,
                              MAX(published_ms) AS last_ms
                       FROM reports GROUP BY device_id) agg

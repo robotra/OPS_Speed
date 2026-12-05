@@ -44,7 +44,9 @@ class Settings:
         return cls(
             db_path=os.environ.get("DB_PATH", cls.db_path),
             tz=os.environ.get("TZ", cls.tz),
-            api_key=os.environ.get("API_KEY", ""),
+            # Trimmed: servers strip spaces around header values, so a padded key could never match
+            # X-API-Key, and a key of only spaces would count as set.
+            api_key=os.environ.get("API_KEY", "").strip(),
             particle_token=os.environ.get("PARTICLE_TOKEN", ""),
             particle_event=os.environ.get("PARTICLE_EVENT", cls.particle_event),
             stream=os.environ.get("STREAM", "1") not in ("0", "false", "no"),
@@ -85,7 +87,8 @@ class Report(BaseModel):
     clock_set: bool = Field(description="False if the device clock wasn't set; start is then estimated")
     mode: Literal["normal", "low"]
     battery_pct: Optional[int] = None
-    pack_v: Optional[float] = None
+    pack_v: Optional[float] = Field(None, description="Solar 2S pack voltage")
+    lipo_v: Optional[float] = Field(None, description="The Boron's own LiPo voltage (firmware 3 and later)")
     rejected: int = Field(description="Detections too weak to count as vehicles")
     in_: DirectionReport = Field(alias="in", description="Towards the sensor")
     out: DirectionReport = Field(description="Away from the sensor")
@@ -160,6 +163,7 @@ class Device(BaseModel):
     last_report: datetime
     last_battery_pct: Optional[int] = None
     last_pack_v: Optional[float] = None
+    last_lipo_v: Optional[float] = None
     last_mode: Literal["normal", "low"]
 
 
@@ -330,6 +334,7 @@ def create_app(settings: Settings, stream_api="https://api.particle.io"):
             published_at=iso(r["published_ms"]), received_at=iso(r["received_ms"]),
             listen_s=r["listen_s"], clock_set=bool(r["clock_set"]), mode=r["mode"],
             battery_pct=r["battery_pct"], pack_v=r["pack_mv"] / 1000 if r["pack_mv"] else None,
+            lipo_v=r["lipo_mv"] / 1000 if r["lipo_mv"] else None,
             rejected=r["rejected"],
             in_=DirectionReport(**direction_of(r, "in")), out=DirectionReport(**direction_of(r, "out")),
             has_vehicles=bool(r["has_vehicles"]),
@@ -368,6 +373,7 @@ def create_app(settings: Settings, stream_api="https://api.particle.io"):
                        first_report=iso(d["first_ms"]), last_report=iso(d["last_ms"]),
                        last_battery_pct=d["last_battery_pct"],
                        last_pack_v=d["last_pack_mv"] / 1000 if d["last_pack_mv"] else None,
+                       last_lipo_v=d["last_lipo_mv"] / 1000 if d["last_lipo_mv"] else None,
                        last_mode=d["last_mode"]) for d in store.devices()]
 
     @app.get("/api/v1/reports", response_model=ReportPage, response_model_by_alias=True, tags=["data"],
@@ -395,7 +401,7 @@ def create_app(settings: Settings, stream_api="https://api.particle.io"):
     ):
         from_ms, to_ms = time_range(from_, to, 86400, MAX_RANGE_DAYS)
         head = ["id", "device_id", "device_name", "start", "end", "published_at", "listen_s", "clock_set", "mode",
-                "battery_pct", "pack_v", "rejected", "has_vehicles"]
+                "battery_pct", "pack_v", "lipo_v", "rejected", "has_vehicles"]
         for d in DIRS:
             head += [f"{d}_n", f"{d}_p50", f"{d}_p85", f"{d}_max"] + [f"{d}_{lbl}" for lbl in HIST_LABELS]
 
@@ -417,7 +423,7 @@ def create_app(settings: Settings, stream_api="https://api.particle.io"):
                     m = report_model(r)
                     line = [m.id, m.device_id, m.device_name or "", m.start.isoformat(), m.end.isoformat(),
                             m.published_at.isoformat(), m.listen_s, int(m.clock_set), m.mode,
-                            m.battery_pct if m.battery_pct is not None else "", m.pack_v or "", m.rejected,
+                            m.battery_pct if m.battery_pct is not None else "", m.pack_v or "", m.lipo_v or "", m.rejected,
                             int(m.has_vehicles)]
                     for s in (m.in_, m.out):
                         line += [s.n, s.p50 if s.p50 is not None else "", s.p85 if s.p85 is not None else "",
