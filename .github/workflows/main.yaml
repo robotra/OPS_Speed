@@ -1,5 +1,5 @@
 # Particle Compile Action Workflow
-# Compiles the Boron firmware in OPS_Particle/ against Device OS 6.4.1 (the version the field
+# Compiles the Boron firmware in firmware/ against Device OS 6.4.1 (the version the field
 # units run and tools/ota/build.sh uses) on every push or pull request to main that touches it.
 # The host tests are in tests.yaml.
 # For complete documentation, please refer to https://github.com/particle-iot/compile-action
@@ -11,13 +11,13 @@ on:
     branches:
       - main
     paths:
-      - 'OPS_Particle/**'
+      - 'firmware/**'
       - '.github/workflows/main.yaml'
   pull_request:
     branches:
       - main
     paths:
-      - 'OPS_Particle/**'
+      - 'firmware/**'
       - '.github/workflows/main.yaml'
   workflow_dispatch:        # allows a manual run from the Actions tab
 
@@ -39,7 +39,7 @@ jobs:
           # Without this the action builds against Particle's current default Device OS
           device-os-version: '6.4.1'
           # The firmware project lives in a subfolder of this repository
-          sources-folder: 'OPS_Particle'
+          sources-folder: 'firmware'
 
       # Upload compiled firmware as an artifact on GitHub.
       - name: Upload Firmware as Artifact

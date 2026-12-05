@@ -2,7 +2,7 @@
 
 How to send new firmware to a Boron in the field, what the device does while it updates,
 how to check the result, and how to recover a device whose new firmware crashes. The
-firmware side is in [`OPS_Particle/src/OPS_Particle.cpp`](../OPS_Particle/src/OPS_Particle.cpp)
+firmware side is in [`firmware/src/OPS_Particle.cpp`](../firmware/src/OPS_Particle.cpp)
 (search for "Remote firmware updates"); the tools are in [`tools/ota/`](../tools/ota/).
 
 Firmware version 3 is the first with everything described here. Updating a device that

@@ -8,7 +8,7 @@ traffic is light the event also lists every vehicle ([format](docs/payload_forma
 
 Two services receive the events from the Particle Cloud's event stream: the
 [OPS Speed API](docs/api.md) ([`api/`](api/)), which stores every report and vehicle, and a
-Node-RED dashboard (`../OPS-node-red/`).
+Node-RED dashboard ([street-ops-dashboard](https://github.com/robotra/street-ops-dashboard), a private repository).
 
 A **Solar 2S** board powers the system, and its fuel gauge sets the power mode:
 
@@ -44,7 +44,7 @@ device, a product fleet later, and how to recover a device: [`docs/ota.md`](docs
 
 ## Tests
 
-GitHub Actions runs three suites on every push and pull request to `main` that touches them
+GitHub Actions runs two suites on every push and pull request to `main` that touches them
 ([`.github/workflows/tests.yaml`](.github/workflows/tests.yaml)), and compiles the firmware for
 the Boron with Device OS 6.4.1 ([`main.yaml`](.github/workflows/main.yaml)). To run them
 locally, from the repository root:
@@ -60,28 +60,26 @@ locally, from the repository root:
 
 | Path | What it is |
 |---|---|
-| [`OPS_Particle/`](OPS_Particle/) | Boron firmware, a Particle Workbench project. The source is [`src/OPS_Particle.cpp`](OPS_Particle/src/OPS_Particle.cpp). Settings (radar power pin, cell capacity, thresholds, window lengths) are constants at the top |
-| [`OPS_Particle/lib/Solar2S/`](OPS_Particle/lib/Solar2S/) | Copy of the [Solar2S](https://github.com/robotra/Solar2S) fuel-gauge library, unchanged from upstream commit `5b1db5e` (its `library.properties` says 1.1.0, but so does the older code before that commit). It's copied in because Particle's cloud compiler and the CI only build files inside the project |
-| [`tests/firmware/`](tests/firmware/) | Host tests for the firmware: the source compiled on a PC with stand-ins for Device OS and the Solar2S library. Run `sh tests/firmware/run.sh` ([details](tests/firmware/README.md)) |
+| [`firmware/`](firmware/) | Boron firmware, a Particle Workbench project (open this folder in Workbench). The source is [`src/OPS_Particle.cpp`](firmware/src/OPS_Particle.cpp). Settings (radar power pin, cell capacity, thresholds, window lengths) are constants at the top |
+| [`firmware/lib/Solar2S/`](firmware/lib/Solar2S/) | Copy of the [Solar2S](https://github.com/robotra/Solar2S) fuel-gauge library, unchanged from upstream commit `5b1db5e` (its `library.properties` says 1.1.0, but so does the older code before that commit). It's copied in because Particle's cloud compiler and the CI only build files inside the project |
 | [`api/`](api/) | OPS Speed API: a FastAPI + SQLite service that stores every report and serves reports, individual vehicles and summaries as JSON or CSV. Running it: [`api/README.md`](api/README.md). Using it: [`docs/api.md`](docs/api.md) |
+| [`tests/firmware/`](tests/firmware/) | Host tests for the firmware: the source compiled on a PC with stand-ins for Device OS and the Solar2S library. Run `sh tests/firmware/run.sh` ([details](tests/firmware/README.md)) |
 | [`tools/ota/`](tools/ota/) | Remote updates: `build.sh` (local build of a numbered binary) and `ota.sh` (flash a device, or upload and release product firmware). See [`docs/ota.md`](docs/ota.md) |
 | [`tools/PublishTest/`](tools/PublishTest/) | Minimal Boron firmware that publishes a test event every 30 s, for checking the cloud connection |
-| [`.github/workflows/main.yaml`](.github/workflows/main.yaml) | GitHub Actions: compiles `OPS_Particle/` for the Boron (Device OS 6.4.1) on push and pull request to `main` and uploads the firmware as an artifact |
-| [`.github/workflows/tests.yaml`](.github/workflows/tests.yaml) | GitHub Actions: runs the firmware host tests, the API tests and the schema tests (see [Tests](#tests)) |
-| [`docs/`](docs/) | Datasheets and notes |
-| ├ [`OmniPreSense_OPS243_Datasheet_OPS-DS-003-M.pdf`](docs/OmniPreSense_OPS243_Datasheet_OPS-DS-003-M.pdf) | OPS243 datasheet, rev M: pinout, power, Hibernate mode |
-| ├ [`OmniPreSense_AN-014-C_UART_and_Arduino_Support.pdf`](docs/OmniPreSense_AN-014-C_UART_and_Arduino_Support.pdf) | App note AN-014 rev C: UART settings and Arduino examples |
+| [`.github/workflows/`](.github/workflows/) | GitHub Actions: [`main.yaml`](.github/workflows/main.yaml) compiles `firmware/` for the Boron (Device OS 6.4.1) and uploads the binary; [`tests.yaml`](.github/workflows/tests.yaml) runs the test suites (see [Tests](#tests)) |
+| [`docs/`](docs/) | Notes and reference material |
 | ├ [`api.md`](docs/api.md) | API reference: concepts, endpoints, examples |
 | ├ [`payload_format.md`](docs/payload_format.md) | The `speed_survey` and `ops_status` event formats, the data budget, and a Node-RED function to read them |
 | ├ [`ota.md`](docs/ota.md) | Remote firmware updates: building, flashing one device, product releases and rollback, crash-loop recovery, costs |
-| └ [`particle_boron_nodered_uart_guide.md`](docs/particle_boron_nodered_uart_guide.md) | General Boron → Node-RED guide. It predates the `speed_survey` format and describes the older webhook setup |
-| [`reference/fogsensor_code.ino`](reference/fogsensor_code.ino) | Older Particle sketch that the connect/sleep state machine was copied from. Reference only; not built |
+| ├ [`particle_boron_nodered_uart_guide.md`](docs/particle_boron_nodered_uart_guide.md) | General Boron → Node-RED guide and the OPS243 wiring table. It predates the `speed_survey` format and describes the older webhook setup |
+| ├ [`datasheets/`](docs/datasheets/) | [OPS243 datasheet rev M](docs/datasheets/OmniPreSense_OPS243_Datasheet_OPS-DS-003-M.pdf) (pinout, power, Hibernate mode) and [app note AN-014 rev C](docs/datasheets/OmniPreSense_AN-014-C_UART_and_Arduino_Support.pdf) (UART settings, Arduino examples) |
+| └ [`reference/fogsensor_code.ino`](docs/reference/fogsensor_code.ino) | Older Particle sketch that the connect/sleep state machine was copied from. Reference only; not built |
 
-## Related projects (sibling folders)
+## Related projects (nearby folders)
 
-- `../OPS-node-red/`: Node-RED dashboard flow that receives the `speed_survey` events
-- `../Solar2S/`: solar 2S charger board and its fuel-gauge library, a possible power supply
-- `../Street-Ops/`: the plan for turning this prototype into a product (QR set-up, cloud service, costs, certification, database schema). It was `productization/` here until 2026-12-05; now its own repository, [robotra/street-ops](https://github.com/robotra/street-ops)
+- `../street-ops-dashboard/`: Node-RED dashboard flow that receives the `speed_survey` events, with its generator, tests and server set-up. Its own (private) repository, [robotra/street-ops-dashboard](https://github.com/robotra/street-ops-dashboard)
+- `../../Solar2S/`: solar 2S charger board and its fuel-gauge library, a possible power supply
+- `../street-ops-productization/`: the plan for turning this prototype into a product (QR set-up, cloud service, costs, certification, database schema). It was `productization/` here until 2026-12-05; now its own repository, [robotra/street-ops](https://github.com/robotra/street-ops)
 
 ## Wiring
 

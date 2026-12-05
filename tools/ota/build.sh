@@ -21,7 +21,7 @@ IMAGE="particle/buildpack-particle-firmware:${DEVICE_OS}-boron"
 
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-src="$repo/OPS_Particle/src/OPS_Particle.cpp"
+src="$repo/firmware/src/OPS_Particle.cpp"
 
 bench=0
 tests=1
@@ -56,7 +56,7 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/in" "$work/out"
-cp -R "$repo/OPS_Particle/src" "$repo/OPS_Particle/lib" "$repo/OPS_Particle/project.properties" "$work/in/"
+cp -R "$repo/firmware/src" "$repo/firmware/lib" "$repo/firmware/project.properties" "$work/in/"
 if [ "$bench" = 1 ]; then
     { echo '#define BENCH_MODE 1'; cat "$src"; } > "$work/in/src/OPS_Particle.cpp"
 fi

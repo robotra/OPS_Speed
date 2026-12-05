@@ -1,11 +1,11 @@
 # Firmware host tests
 
-These tests compile the real firmware source, [`OPS_Particle/src/OPS_Particle.cpp`](../../OPS_Particle/src/OPS_Particle.cpp),
+These tests compile the real firmware source, [`firmware/src/OPS_Particle.cpp`](../../firmware/src/OPS_Particle.cpp),
 on a PC with stand-ins for Device OS and the Solar2S library ([`mocks/`](mocks/)). They drive
 it with simulated time, radar lines, battery levels and cloud failures, and check the
 events it publishes. Nothing here needs a Boron.
 
-They live outside `OPS_Particle/` because the Particle cloud compiler builds every source
+They live outside `firmware/` because the Particle cloud compiler builds every source
 file in the project folder.
 
 ## Running
@@ -93,7 +93,7 @@ an `int`, or comparing `millis() >= start + interval`, would break on the Boron.
 ### The Solar2S stand-in
 
 [`mocks/Solar2S.h`](mocks/Solar2S.h) copies the behaviour of the real library
-(`OPS_Particle/lib/Solar2S`, upstream commit `5b1db5e`) that the firmware depends on:
+(`firmware/lib/Solar2S`, upstream commit `5b1db5e`) that the firmware depends on:
 `begin()` fails if the gauge doesn't answer or its set-up fails, a failed set-up blocks for
 about 3 s, and `update()` retries the set-up at most every `CONFIG_RETRY_MS` (10 s). If the
 library changes, update the stand-in to match.

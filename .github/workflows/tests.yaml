@@ -12,7 +12,7 @@ on:
     branches:
       - main
     paths:
-      - 'OPS_Particle/**'
+      - 'firmware/**'
       - 'tests/**'
       - 'api/**'
       - '.github/workflows/tests.yaml'
@@ -20,7 +20,7 @@ on:
     branches:
       - main
     paths:
-      - 'OPS_Particle/**'
+      - 'firmware/**'
       - 'tests/**'
       - 'api/**'
       - '.github/workflows/tests.yaml'

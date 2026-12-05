@@ -71,7 +71,7 @@ int g_sysHandlerEvents = 0;
 FakeWatchdog Watchdog;
 
 #ifndef FW_SOURCE
-#define FW_SOURCE "../../OPS_Particle/src/OPS_Particle.cpp"
+#define FW_SOURCE "../../firmware/src/OPS_Particle.cpp"
 #endif
 #include FW_SOURCE
 

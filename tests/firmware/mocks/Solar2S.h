@@ -1,4 +1,4 @@
-// Stand-in for the Solar2S library (OPS_Particle/lib/Solar2S, upstream commit 5b1db5e).
+// Stand-in for the Solar2S library (firmware/lib/Solar2S, upstream commit 5b1db5e).
 //
 // It copies the behaviour of the real library that the firmware depends on:
 //   - begin() returns false if the gauge doesn't answer on I2C, or if its set-up fails.

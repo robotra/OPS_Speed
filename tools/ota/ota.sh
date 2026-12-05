@@ -5,9 +5,11 @@
 # runs against "all devices" by default.
 #
 # Developer device (not in a product), with the Particle CLI logged in:
-#   ota.sh flash <device> <file.bin> [--wait MIN] [--no-awake]
+#   ota.sh flash <device> <file.bin> [--wait MIN] [--no-awake] [--allow-bench]
 #       Waits for the device to come online (low mode: about 1 minute in 6),
 #       keeps it awake with the "awake" function, then flashes it.
+#       --allow-bench sends a bench build (..._bench.bin), which is refused
+#       otherwise: only for a unit you mean to keep in bench mode.
 #   ota.sh awake <device> <minutes> [--wait MIN]
 #       Only the stay-awake request, retried until the device is online.
 #
@@ -70,7 +72,10 @@ api() {
 check_bin() {
     [ -f "$1" ] || die "no such file: $1"
     case "$1" in *.bin) ;; *) die "$1: expected a .bin built by tools/ota/build.sh" ;; esac
-    case "$1" in *_bench.bin) die "$1 is a bench build (BENCH_MODE=1); don't send it to a field device" ;; esac
+    case "$1" in *_bench.bin)
+        [ "${ALLOW_BENCH:-0}" = 1 ] || die "$1 is a bench build (BENCH_MODE=1); don't send it to a field device (--allow-bench to send it anyway)"
+        echo "warning: sending a bench build (BENCH_MODE=1): normal mode is forced and the battery isn't protected" >&2 ;;
+    esac
 }
 
 # Product version in the binary's module suffix (see build.sh).
@@ -124,13 +129,14 @@ cmd=$1; shift
 
 case "$cmd" in
 flash)
-    [ $# -ge 2 ] || die "usage: ota.sh flash <device> <file.bin> [--wait MIN] [--no-awake]"
+    [ $# -ge 2 ] || die "usage: ota.sh flash <device> <file.bin> [--wait MIN] [--no-awake] [--allow-bench]"
     device=$1; bin=$2; shift 2
     wait_min=30; awake=1
     while [ $# -gt 0 ]; do
         case "$1" in
             --wait) [ $# -ge 2 ] || die "--wait needs minutes"; check_number --wait "$2"; wait_min=$2; shift 2 ;;
             --no-awake) awake=0; shift ;;
+            --allow-bench) ALLOW_BENCH=1; shift ;;
             *) die "unknown option: $1" ;;
         esac
     done

@@ -4,7 +4,7 @@ The Boron publishes one Particle event, `speed_survey`, per listening window. It
 speed-survey summary: counts, percentiles and a speed histogram for each direction. When traffic
 is light the event also lists every vehicle; on a busy road it carries the summary only. Either
 way it's one event, so the data cost is the same however busy the road is. The firmware is
-[`OPS_Particle/src/OPS_Particle.cpp`](../OPS_Particle/src/OPS_Particle.cpp). After each
+[`firmware/src/OPS_Particle.cpp`](../firmware/src/OPS_Particle.cpp). After each
 restart it also publishes one small [`ops_status`](#ops_status-event) event.
 
 Busy window (summary only):
